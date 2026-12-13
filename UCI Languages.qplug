@@ -1,0 +1,624 @@
+PluginInfo = {
+    Name = "Utilities~UCI Languages",
+    Version = "1.0.1.0",
+    BuildVersion = "1.0.1.0",
+    Id = "9a29e0d2-abe8-4d0b-b17f-0015b84ca310",
+    Author = "Aron Scolaro",
+    Description = "Catálogo de legendas em português, inglês e espanhol para botões de uma UCI."
+}
+
+local MAX_BUTTONS, BANK_SIZE, PALETTE_SIZE, LIST_SIZE = 512, 16, 64, 12
+local LANGUAGES = { "Português", "English", "Español" }
+local FILTERS = { "Em uso", "Pendentes", "Completos", "Livres", "Todos" }
+local ALL_GROUPS, NO_GROUP = "Todos os grupos", "Sem grupo"
+local HEADER = { "ID", "Grupo", "PT", "EN", "ES" }
+local EDIT_FIELDS = { "EditGroup", "EditPT", "EditEN", "EditES" }
+local EMPTY = { "", "", "", "" }
+local DEFAULT_ROW = "B001\tReunião\tCompartilhar tela\tShare screen\tCompartir pantalla"
+
+local function buttonId(index) return string.format("B%03d", index) end
+local function captionName(index) return string.format("Caption%03d", index) end
+local function bankName(index) return string.format("Catalog%02d", index) end
+local function capacity(props) return props["Botões"].Value end
+local function buttonType(props) return props["Tipo dos botões"].Value end
+
+function GetPrettyName() return "UCI Languages" end
+function GetColor() return { 27, 109, 99 } end
+
+function GetProperties()
+    return {
+        { Name = "Botões", Type = "integer", Min = 1, Max = MAX_BUTTONS, Value = 32 },
+        { Name = "Tipo dos botões", Type = "enum", Choices = { "Trigger", "Momentary", "Toggle" }, Value = "Trigger" }
+    }
+end
+
+function GetPages(props)
+    local pages = { { name = "Catálogo" }, { name = "Planilha" } }
+    for first = 1, capacity(props), PALETTE_SIZE do
+        local last = math.min(capacity(props), first + PALETTE_SIZE - 1)
+        pages[#pages + 1] = { name = buttonId(first) .. "–" .. buttonId(last) }
+    end
+    return pages
+end
+
+function GetControls(props)
+    local controls = {}
+    local function add(name, kind, options)
+        options.Name, options.ControlType = name, kind
+        controls[#controls + 1] = options
+    end
+    add("Language", "Text", { DefaultValue = LANGUAGES[1], UserPin = true, PinStyle = "Both" })
+    for _, name in ipairs({ "Search", "GroupFilter", "Filter", "Results", "EditGroup", "EditPT", "EditEN", "EditES", "SheetInput" }) do
+        add(name, "Text", { DefaultValue = "" })
+    end
+    for _, name in ipairs({ "Summary", "Range", "Selected", "Completion", "Preview", "SheetStatus", "SheetOutput", "ExportStatus" }) do
+        add(name, "Indicator", { IndicatorType = "Text" })
+    end
+    for _, name in ipairs({ "Previous", "Next", "Free", "Export", "Check", "Apply" }) do
+        add(name, "Button", { ButtonType = "Trigger" })
+    end
+    -- The storage banks keep their identities when the visible capacity changes.
+    for index = 1, MAX_BUTTONS / BANK_SIZE do
+        add(bankName(index), "Text", { DefaultValue = index == 1 and DEFAULT_ROW or "" })
+    end
+    for index = 1, capacity(props) do
+        add(buttonId(index), "Button", {
+            ButtonType = buttonType(props), UserPin = true,
+            PinStyle = buttonType(props) == "Trigger" and "Output" or "Both"
+        })
+        add(captionName(index), "Indicator", { IndicatorType = "Text", UserPin = true, PinStyle = "Output" })
+    end
+    return controls
+end
+
+function GetControlLayout(props)
+    local layout, graphics = {}, {}
+    local page = props.page_index and props.page_index.Value or 1
+    local paper, panel, ink = { 244, 246, 243 }, { 255, 255, 255 }, { 24, 45, 44 }
+    local muted, line, accent = { 59, 82, 79 }, { 180, 198, 191 }, { 18, 97, 84 }
+    local tint, white = { 224, 239, 232 }, { 255, 255, 255 }
+
+    local function box(x, y, w, h, color, z)
+        graphics[#graphics + 1] = { Type = "GroupBox", Text = "", Position = { x, y }, Size = { w, h },
+            Fill = color, StrokeWidth = 0, ZOrder = z or -10 }
+    end
+    local function label(value, x, y, w, h, size, color, bold)
+        graphics[#graphics + 1] = { Type = "Label", Text = value, Position = { x, y }, Size = { w, h },
+            Font = "Roboto", FontSize = size or 13, FontStyle = bold and "Bold" or "Regular",
+            Color = color or ink, TextColor = color or ink, HTextAlign = "Left", VTextAlign = "Center" }
+    end
+    local function widget(name, style, x, y, w, h, extra)
+        local item = { Style = style, Position = { x, y }, Size = { w, h }, Font = "Roboto", FontSize = 14,
+            Color = panel, TextColor = ink, StrokeWidth = 1, StrokeColor = line, CornerRadius = 3,
+            HTextAlign = "Left", VTextAlign = "Center", Padding = 5 }
+        for k, v in pairs(extra or {}) do item[k] = v end
+        layout[name] = item
+    end
+    local function readout(name, x, y, w, h, size, color, bold)
+        widget(name, "Text", x, y, w, h, { TextBoxStyle = "NoBackground", StrokeWidth = 0, Padding = 0,
+            FontSize = size, TextColor = color or ink, FontStyle = bold and "Bold" or "Regular" })
+    end
+    local function command(name, text, x, y, w, h, primary)
+        widget(name, "Button", x, y, w, h, { ButtonStyle = "Trigger", ButtonVisualStyle = "Flat",
+            Legend = text, Color = primary and accent or tint, TextColor = primary and white or ink,
+            StrokeWidth = 0, HTextAlign = "Center" })
+    end
+    box(0, 0, 984, 596, paper, -20)
+    box(0, 0, 984, 53, accent)
+    if page == 1 then
+        label("Catálogo de traduções", 20, 7, 420, 38, 23, white, true)
+        readout("Summary", 443, 12, 522, 28, 13, white)
+        box(16, 68, 479, 484, panel)
+        box(509, 68, 459, 484, panel)
+        label("Buscar por ID, grupo ou tradução", 30, 80, 445, 21, 13, muted)
+        widget("Search", "Text", 30, 104, 450, 31)
+        label("Grupo", 30, 143, 245, 19, 12, muted)
+        label("Mostrar", 294, 143, 186, 19, 12, muted)
+        widget("GroupFilter", "ComboBox", 30, 164, 252, 30)
+        widget("Filter", "ComboBox", 294, 164, 186, 30)
+        widget("Results", "ListBox", 30, 205, 450, 279, { FontSize = 13, Padding = 3 })
+        readout("Range", 30, 494, 248, 37, 13, muted)
+        command("Previous", "Anterior", 296, 496, 88, 32)
+        command("Next", "Próxima", 392, 496, 88, 32)
+        readout("Selected", 526, 80, 266, 32, 21, ink, true)
+        command("Free", "Ir ao próximo livre", 792, 81, 158, 30)
+        label("Grupo ou página da UCI", 526, 123, 420, 18, 12, muted)
+        widget("EditGroup", "Text", 526, 144, 424, 32)
+        local names = { "EditPT", "EditEN", "EditES" }
+        for i, name in ipairs(names) do
+            local y = 189 + (i - 1) * 65
+            label(LANGUAGES[i], 526, y, 424, 18, 13, ink, true)
+            widget(name, "Text", 526, y + 21, 424, 34)
+        end
+        readout("Completion", 526, 385, 424, 26, 13, muted)
+        box(525, 423, 426, 65, tint, -5)
+        label("Legenda no idioma da UCI", 535, 427, 403, 19, 12, muted)
+        readout("Preview", 535, 448, 400, 32, 16, ink, true)
+        label("Pressione Enter ou saia do campo para aplicar a edição.", 526, 504, 425, 28, 12, muted)
+    elseif page == 2 then
+        label("Edição por planilha", 20, 7, 640, 38, 23, white, true)
+        box(16, 68, 476, 484, panel)
+        box(503, 68, 465, 484, panel)
+        label("Colar da planilha", 31, 81, 440, 28, 19, ink, true)
+        label("Copie cinco colunas, com o cabeçalho ID, Grupo, PT, EN e ES.", 31, 112, 450, 32, 12, muted)
+        widget("SheetInput", "Text", 31, 151, 446, 245, { VTextAlign = "Top", FontSize = 12, WordWrap = false })
+        command("Check", "Conferir alterações", 31, 408, 183, 34)
+        command("Apply", "Aplicar alterações", 226, 408, 180, 34, true)
+        widget("SheetStatus", "Text", 31, 451, 446, 84, { TextBoxStyle = "NoBackground", StrokeWidth = 0,
+            VTextAlign = "Top", HTextAlign = "Left", WordWrap = true, Padding = 0, FontSize = 13 })
+        label("Copiar para a planilha", 518, 81, 437, 28, 19, ink, true)
+        label("A exportação usa a busca e os filtros atuais do catálogo.", 518, 112, 436, 32, 12, muted)
+        widget("SheetOutput", "Text", 518, 151, 434, 245, { TextBoxStyle = "Normal",
+            VTextAlign = "Top", FontSize = 12, WordWrap = false, IsReadOnly = true })
+        command("Export", "Gerar tabela filtrada", 518, 408, 184, 34)
+        readout("ExportStatus", 518, 451, 434, 55, 13, muted)
+    else
+        local first = 1 + (page - 3) * PALETTE_SIZE
+        local last = math.min(first + PALETTE_SIZE - 1, capacity(props))
+        label("Botões " .. buttonId(first) .. " – " .. buttonId(last), 20, 7, 540, 38, 23, white, true)
+        label("Idioma da UCI", 652, 13, 113, 28, 13, white, true)
+        widget("Language", "ComboBox", 764, 10, 201, 32, { PrettyName = "Idioma da UCI" })
+        label("Em Design, copie o botão pelo ID e o seletor de idioma para a UCI.", 20, 58, 940, 26, 13, muted)
+        for index = first, last do
+            local offset = index - first
+            local x, y = 20 + (offset % 8) * 119, 85 + math.floor(offset / 8) * 60
+            local id = buttonId(index)
+            label(id, x, y, 111, 16, 12, muted, true)
+            -- No fixed Legend on the presentation. The control's metadata supplies its live caption.
+            widget(id, "Button", x, y + 16, 111, 44, { ButtonStyle = buttonType(props), ButtonVisualStyle = "Flat",
+                PrettyName = id .. "~Ação", Color = tint, TextColor = ink, HTextAlign = "Center", FontSize = 13 })
+            layout[captionName(index)] = { Style = "None", Position = { 0, 0 }, Size = { 1, 1 }, PrettyName = id .. "~Legenda" }
+        end
+    end
+    label("developed by Aron Scolaro - aronscolaro.com", 20, 571, 944, 20, 12, muted)
+    return layout, graphics
+end
+
+-- Tab-separated text, including the quoting used by Excel and Google Sheets.
+local function tsvLine(fields)
+    local encoded = {}
+    for index, field in ipairs(fields) do
+        if field:find('[\t\r\n"]') then
+            field = '"' .. field:gsub('"', '""') .. '"'
+        end
+        encoded[index] = field
+    end
+    return table.concat(encoded, "\t")
+end
+
+local function parseTsv(text)
+    text = text:gsub("^\239\187\191", "") -- UTF-8 BOM
+    local records, record, pos, length = {}, {}, 1, #text
+    local function finishRecord()
+        if #record > 1 or record[1] ~= "" then records[#records + 1] = record end
+        record = {}
+    end
+    while pos <= length do
+        local field
+        if text:sub(pos, pos) == '"' then
+            local parts, start = {}, pos + 1
+            while true do
+                local stop = text:find('"', start, true)
+                if not stop then return nil, "Aspas abertas no registro " .. (#records + 1) .. "." end
+                parts[#parts + 1] = text:sub(start, stop - 1)
+                if text:sub(stop + 1, stop + 1) ~= '"' then
+                    pos = stop + 1
+                    break
+                end
+                parts[#parts + 1], start = '"', stop + 2
+            end
+            field = table.concat(parts)
+            if pos <= length and not text:sub(pos, pos):match("[\t\r\n]") then
+                return nil, "Caractere inesperado após as aspas no registro " .. (#records + 1) .. "."
+            end
+        else
+            local stop = text:find("[\t\r\n]", pos) or length + 1
+            field, pos = text:sub(pos, stop - 1), stop
+        end
+        record[#record + 1] = field
+        local separator = text:sub(pos, pos)
+        if separator == "\t" then
+            pos = pos + 1
+            if pos > length then record[#record + 1] = "" end
+        else
+            finishRecord()
+            if separator == "\r" and text:sub(pos + 1, pos + 1) == "\n" then pos = pos + 1 end
+            pos = pos + 1
+        end
+    end
+    if #record > 0 then finishRecord() end
+    return records
+end
+
+local function trim(text) return (text:match("^%s*(.-)%s*$")) end
+local accents = {}
+for base, letters in pairs({ a = "áàâãäÁÀÂÃÄ", e = "éèêëÉÈÊË", i = "íìîïÍÌÎÏ",
+    o = "óòôõöÓÒÔÕÖ", u = "úùûüÚÙÛÜ", c = "çÇ", n = "ñÑ" }) do
+    for letter in letters:gmatch("[\194-\244][\128-\191]+") do accents[letter] = base end
+end
+local function fold(text)
+    return (text:lower():gsub("[\194-\244][\128-\191]+", accents))
+end
+local function sameFields(a, b)
+    for i = 1, #a do if a[i] ~= b[i] then return false end end
+    return #a == #b
+end
+local function fieldsFrom(record) return { trim(record[2]), record[3], record[4], record[5] } end
+local function rowLine(id, fields)
+    return tsvLine({ id, fields[1], fields[2], fields[3], fields[4] })
+end
+local function translated(fields, lang, id)
+    for _, pos in ipairs({ lang + 1, 2, 3, 4 }) do
+        if fields[pos]:find("%S") then return fields[pos], pos - 1 end
+    end
+    return id
+end
+
+if Controls then
+    local count = capacity(Properties)
+    local rows, indexById, lookup, groups = {}, {}, {}, {}
+    local actions, captions, ids = {}, {}, {}
+    local matches, page, selected, language = {}, 1, nil, 1
+    local groupChoice, filterChoice, query = ALL_GROUPS, FILTERS[1], ""
+    local blockedBanks, storageError = {}, nil
+    local revision, checked, renderGeneration = 0, nil, 0
+    local summary = { used = 0, complete = 0 }
+
+    for index = 1, count do
+        local id = buttonId(index)
+        ids[index], indexById[id] = id, index
+        actions[index], captions[index] = Controls[id], Controls[captionName(index)]
+    end
+
+    local function indexRow(index)
+        local fields = rows[index] or EMPTY
+        local filled = 0
+        for pos = 2, 4 do if fields[pos]:find("%S") then filled = filled + 1 end end
+        local used = filled > 0 or fields[1] ~= ""
+        local title = used and translated(fields, 1, ids[index]) or "Livre"
+        title = title:gsub("%s+", " ")
+        local group = fields[1]
+        local display = string.format("%s   %d/3   %s%s", ids[index], filled,
+            group ~= "" and group:gsub("%s+", " ") .. "  ·  " or "", title)
+        lookup[index] = { filled = filled, used = used, group = group, display = display,
+            search = fold(ids[index] .. "\n" .. table.concat(fields, "\n")) }
+    end
+
+    local function loadBanks()
+        for bank = 1, math.ceil(count / BANK_SIZE) do
+            local raw = Controls[bankName(bank)].String
+            local records, err = parseTsv(raw)
+            local saved = {}
+            for _, record in ipairs(records or {}) do
+                local index = tonumber((record[1] or ""):match("^B(%d%d%d)$"))
+                if #record ~= 5 or not index or math.ceil(index / BANK_SIZE) ~= bank or saved[index] then
+                    err = "Registro inválido no catálogo."
+                    break
+                end
+                saved[index] = fieldsFrom(record)
+            end
+            if err then
+                blockedBanks[bank] = true
+                storageError = "Falha de leitura no banco " .. bank .. ". Edição bloqueada nesse banco."
+                print(storageError .. " " .. err)
+            else
+                -- Keep even the currently hidden tail of a partially visible bank.
+                for index, fields in pairs(saved) do rows[index] = fields end
+            end
+        end
+        for index = 1, count do indexRow(index) end
+    end
+
+    local function encodeBank(bank, replacements)
+        local lines = {}
+        for index = (bank - 1) * BANK_SIZE + 1, bank * BANK_SIZE do
+            local fields = replacements[index] or rows[index]
+            if fields and not sameFields(fields, EMPTY) then
+                lines[#lines + 1] = rowLine(buttonId(index), fields)
+            end
+        end
+        return table.concat(lines, "\n")
+    end
+
+    local function setText(control, text)
+        if control.String ~= text then control.String = text end
+    end
+
+    local function updateBinding(index)
+        local value = translated(rows[index] or EMPTY, language, ids[index])
+        -- Never write an action's value, position or boolean while rendering text.
+        if actions[index].Legend ~= value then actions[index].Legend = value end
+        setText(captions[index], value)
+    end
+
+    local function renderLanguage()
+        renderGeneration = renderGeneration + 1
+        local generation = renderGeneration
+        local function renderBatch(first)
+            if generation ~= renderGeneration then return end
+            local last = math.min(first + 31, count)
+            for index = first, last do updateBinding(index) end
+            if last < count then Timer.CallAfter(function() renderBatch(last + 1) end, 0.02) end
+        end
+        renderBatch(1)
+    end
+
+    local function invalidateSheet()
+        if checked then
+            checked = nil
+            Controls.Apply.IsDisabled = true
+            Controls.SheetStatus.String = "Os dados mudaram. Confira a tabela novamente."
+        end
+    end
+
+    local function updateStats()
+        groups = {}
+        summary.used, summary.complete = 0, 0
+        for index = 1, count do
+            local item = lookup[index]
+            if item.group ~= "" then groups[item.group] = true end
+            if item.used then summary.used = summary.used + 1 end
+            if item.filled == 3 then summary.complete = summary.complete + 1 end
+        end
+        local options = {}
+        for group in pairs(groups) do options[#options + 1] = "Grupo · " .. group end
+        table.sort(options)
+        table.insert(options, 1, NO_GROUP)
+        table.insert(options, 1, ALL_GROUPS)
+        if groupChoice ~= ALL_GROUPS and groupChoice ~= NO_GROUP and not groups[groupChoice:sub(#"Grupo · " + 1)] then
+            groupChoice = ALL_GROUPS
+        end
+        Controls.GroupFilter.Choices = options
+        setText(Controls.GroupFilter, groupChoice)
+        setText(Controls.Summary, string.format("%d em uso   ·   %d completos   ·   %d pendentes   ·   %d livres",
+            summary.used, summary.complete, summary.used - summary.complete, count - summary.used))
+        Controls.Free.IsDisabled = summary.used == count
+    end
+
+    local function rebuildMatches()
+        matches = {}
+        for index = 1, count do
+            local item = lookup[index]
+            local groupOK = groupChoice == ALL_GROUPS or (groupChoice == NO_GROUP and item.group == "")
+                or groupChoice == "Grupo · " .. item.group
+            local statusOK = filterChoice == "Todos" or (filterChoice == "Em uso" and item.used)
+                or (filterChoice == "Pendentes" and item.used and item.filled < 3)
+                or (filterChoice == "Completos" and item.filled == 3) or (filterChoice == "Livres" and not item.used)
+            if groupOK and statusOK and (query == "" or item.search:find(query, 1, true)) then
+                matches[#matches + 1] = index
+            end
+        end
+        page = math.min(page, math.max(1, math.ceil(#matches / LIST_SIZE)))
+    end
+
+    local function refreshDetail()
+        local locked = not selected or blockedBanks[math.ceil(selected / BANK_SIZE)] == true
+        local fields = rows[selected] or EMPTY
+        for pos, name in ipairs(EDIT_FIELDS) do
+            Controls[name].IsDisabled = locked
+            setText(Controls[name], fields[pos])
+        end
+        if not selected then
+            setText(Controls.Selected, "Nenhum botão")
+            setText(Controls.Completion, "")
+            setText(Controls.Preview, "")
+            return
+        end
+        setText(Controls.Selected, "Botão " .. ids[selected])
+        local missing, short = {}, { "PT", "EN", "ES" }
+        for lang = 1, 3 do
+            if not fields[lang + 1]:find("%S") then missing[#missing + 1] = short[lang] end
+        end
+        local status = #missing == 0 and "3/3 traduções" or string.format("%d/3 traduções · falta %s", 3 - #missing, table.concat(missing, ", "))
+        setText(Controls.Completion, locked and storageError or status)
+        local value, source = translated(fields, language, ids[selected])
+        local languageTag = short[language]
+        if source and source ~= language then languageTag = languageTag .. " → " .. short[source] end
+        setText(Controls.Preview, languageTag .. "  ·  " .. value)
+    end
+
+    local function selectRow(index)
+        selected = index
+        refreshDetail()
+    end
+
+    local function redraw(selectFirst)
+        rebuildMatches()
+        local options, selectedChoice, first = {}, nil, (page - 1) * LIST_SIZE + 1
+        local last = math.min(page * LIST_SIZE, #matches)
+        for pos = first, last do
+            local index = matches[pos]
+            options[#options + 1] = lookup[index].display
+            if index == selected then selectedChoice = options[#options] end
+        end
+        Controls.Results.Choices = options
+        if selectFirst and not selectedChoice then
+            selectRow(matches[first])
+            selectedChoice = options[1]
+        end
+        setText(Controls.Results, selectedChoice or "")
+        setText(Controls.Range, #matches == 0 and "Nenhum resultado" or string.format("%d–%d de %d resultados", first, last, #matches))
+        Controls.Previous.IsDisabled, Controls.Next.IsDisabled = page <= 1, last >= #matches
+    end
+
+    local function commit(changes)
+        local dirtyBanks, replacements = {}, {}
+        for _, change in ipairs(changes) do
+            local bank = math.ceil(change.index / BANK_SIZE)
+            if blockedBanks[bank] then return nil, "O banco " .. bank .. " tem erro de leitura." end
+            dirtyBanks[bank] = true
+            replacements[change.index] = change.fields
+        end
+        local backups = {}
+        local stored, failure = pcall(function()
+            for bank = 1, math.ceil(count / BANK_SIZE) do
+                if dirtyBanks[bank] then
+                    local control, text = Controls[bankName(bank)], encodeBank(bank, replacements)
+                    backups[#backups + 1] = { control = control, text = control.String, bank = bank }
+                    setText(control, text)
+                    if control.String ~= text then error("Texto recusado no banco " .. bank) end
+                end
+            end
+        end)
+        if not stored then
+            for i = #backups, 1, -1 do
+                local backup = backups[i]
+                local restored = pcall(setText, backup.control, backup.text)
+                if not restored or backup.control.String ~= backup.text then
+                    blockedBanks[backup.bank] = true
+                    storageError = "Falha ao restaurar o banco " .. backup.bank .. ". Reabra a cópia salva do projeto."
+                end
+            end
+            print("UCI Languages: " .. tostring(failure))
+            invalidateSheet()
+            return nil, storageError or "O Designer recusou o texto. Os dados anteriores foram restaurados."
+        end
+        for _, change in ipairs(changes) do
+            rows[change.index] = change.fields
+            indexRow(change.index)
+            if #changes <= 32 then updateBinding(change.index) end
+        end
+        if #changes > 32 then renderLanguage() end
+        revision = revision + 1
+        invalidateSheet()
+        updateStats()
+        -- A row leaving the current filter stays in the editor until the operator selects another ID.
+        refreshDetail()
+        redraw(false)
+        return true
+    end
+
+    local function checkSheet()
+        local records, err = parseTsv(Controls.SheetInput.String)
+        if not records then return nil, err end
+        if #records == 0 or not sameFields(records[1], HEADER) then
+            return nil, "A primeira linha deve conter as cinco colunas ID, Grupo, PT, EN e ES, separadas por tabulação."
+        end
+        local changes, seen, erased = {}, {}, 0
+        for rec = 2, #records do
+            local record = records[rec]
+            if #record ~= 5 then return nil, "Registro " .. rec .. " tem " .. #record .. " colunas. São necessárias cinco." end
+            local id = trim(record[1]):upper()
+            local index = indexById[id]
+            if not index then return nil, "ID inválido no registro " .. rec .. ". Use B001 até " .. ids[count] .. "." end
+            if seen[index] then return nil, id .. " aparece duas vezes. Corrija a tabela." end
+            if blockedBanks[math.ceil(index / BANK_SIZE)] then return nil, id .. " pertence a um banco com erro de leitura." end
+            seen[index] = true
+            local fields, before = fieldsFrom(record), rows[index] or EMPTY
+            if not sameFields(fields, before) then
+                changes[#changes + 1] = { index = index, fields = fields }
+                for pos = 1, 4 do
+                    if before[pos]:find("%S") and not fields[pos]:find("%S") then erased = erased + 1 end
+                end
+            end
+        end
+        return { changes = changes, erased = erased, rows = #records - 1, revision = revision, text = Controls.SheetInput.String }
+    end
+
+    loadBanks()
+    local initialLanguage = Controls.Language.String
+    Controls.Language.Choices = LANGUAGES
+    for i, name in ipairs(LANGUAGES) do if initialLanguage == name then language = i end end
+    setText(Controls.Language, LANGUAGES[language])
+    Controls.Language.EventHandler = function(control)
+        for i, name in ipairs(LANGUAGES) do
+            if control.String == name and i ~= language then
+                language = i
+                renderLanguage()
+                refreshDetail()
+                return
+            end
+        end
+        setText(control, LANGUAGES[language])
+    end
+    Controls.Search.EventHandler = function(control)
+        query, page = fold(trim(control.String)), 1
+        redraw(true)
+    end
+    Controls.GroupFilter.EventHandler = function(control)
+        groupChoice, page = control.String, 1
+        redraw(true)
+    end
+    Controls.Filter.Choices = FILTERS
+    Controls.Filter.EventHandler = function(control)
+        filterChoice, page = control.String, 1
+        redraw(true)
+    end
+    Controls.Results.EventHandler = function(control)
+        local id = control.String:match("^(B%d%d%d)%s")
+        local index = id and indexById[id]
+        if index and control.String == lookup[index].display then selectRow(index) end
+    end
+    Controls.Previous.EventHandler = function()
+        page = math.max(1, page - 1)
+        redraw(true)
+    end
+    Controls.Next.EventHandler = function()
+        page = page + 1
+        redraw(true)
+    end
+    Controls.Free.EventHandler = function()
+        for offset = 1, count do
+            local index = ((selected or 0) + offset - 1) % count + 1
+            if not lookup[index].used then
+                query, groupChoice, filterChoice = "", ALL_GROUPS, "Todos"
+                setText(Controls.Search, "")
+                setText(Controls.GroupFilter, groupChoice)
+                setText(Controls.Filter, filterChoice)
+                page = math.ceil(index / LIST_SIZE)
+                selectRow(index)
+                redraw(false)
+                return
+            end
+        end
+    end
+    for pos, name in ipairs(EDIT_FIELDS) do
+        Controls[name].EventHandler = function(control)
+            if not selected then return end
+            local fields = { table.unpack(rows[selected] or EMPTY) }
+            local value = pos == 1 and trim(control.String) or control.String
+            if value == fields[pos] then setText(control, value) return end
+            fields[pos] = value
+            local ok, err = commit({ { index = selected, fields = fields } })
+            if not ok then
+                refreshDetail()
+                setText(Controls.Completion, err)
+            end
+        end
+    end
+    Controls.Export.EventHandler = function()
+        local lines = { tsvLine(HEADER) }
+        for _, index in ipairs(matches) do lines[#lines + 1] = rowLine(ids[index], rows[index] or EMPTY) end
+        Controls.SheetOutput.String = table.concat(lines, "\r\n")
+        Controls.ExportStatus.String = #matches .. " registros prontos para copiar."
+    end
+    Controls.SheetInput.EventHandler = invalidateSheet
+    Controls.Check.EventHandler = function()
+        local plan, err = checkSheet()
+        checked = plan
+        Controls.Apply.IsDisabled = not plan or #plan.changes == 0
+        Controls.SheetStatus.String = err or string.format("%d registros conferidos. %d botões mudam. %d campos serão apagados.",
+            plan.rows, #plan.changes, plan.erased)
+    end
+    Controls.Apply.EventHandler = function()
+        if not checked or checked.revision ~= revision or checked.text ~= Controls.SheetInput.String then
+            invalidateSheet()
+            Controls.SheetStatus.String = "Confira a tabela antes de aplicar."
+            return
+        end
+        local changes = checked.changes
+        if #changes == 0 then return end
+        local ok, err = commit(changes)
+        Controls.SheetStatus.String = ok and string.format("Tabela aplicada a %d botões.", #changes) or err
+    end
+    setText(Controls.Search, "")
+    Controls.Apply.IsDisabled = true
+    Controls.SheetStatus.String = storageError or "Cole as células e confira quais botões serão alterados."
+    Controls.ExportStatus.String = ""
+    Controls.SheetOutput.String = ""
+    updateStats()
+    if summary.used == 0 then filterChoice = "Livres" end
+    setText(Controls.Filter, filterChoice)
+    redraw(true)
+    renderLanguage()
+end
