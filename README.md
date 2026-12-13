@@ -1,8 +1,16 @@
 # UCI Languages
 
+Developed by Aron Scolaro · [GPLv3](LICENSE)
+
 UCI Languages é um plugin de Aron Scolaro para o Q-SYS Designer. O operador escolhe **Português**, **English** ou **Español** na mesma UCI. O integrador mantém os textos dos botões em um catálogo. A primeira linha traz o exemplo **Compartilhar tela / Share screen / Compartir pantalla**. [aronscolaro.com](https://aronscolaro.com)
 
-[Baixar o pacote completo da versão 1.0.1](https://github.com/aronscolaro/qsys-uci-languages/releases/download/v1.0.1/UCI-Languages-1.0.1.zip) · [Baixar somente o plugin](https://github.com/aronscolaro/qsys-uci-languages/releases/download/v1.0.1/UCI-Languages.qplug)
+## Versão 1.0.2
+
+[Baixar UCI Languages 1.0.2](https://github.com/aronscolaro/qsys-uci-languages/raw/refs/heads/main/downloads/qsys-uci-languages.zip) · [SHA-256](downloads/SHA256SUMS.txt)
+
+Use o arquivo da pasta **Plugins**. O pacote inclui o adaptador opcional **vincular-botoes.lua**. A busca preserva os caracteres UTF-8 ao ignorar acentos e maiúsculas no Windows. O painel usa uma ordem de desenho distinta para cada fundo. A simulação inclui as consultas “REUNIÃO” e “reuniao”.
+
+[Versão anterior 1.0.1](https://github.com/aronscolaro/qsys-uci-languages/releases/download/v1.0.1/UCI-Languages-1.0.1.zip) · [Plugin anterior 1.0.1](https://github.com/aronscolaro/qsys-uci-languages/releases/download/v1.0.1/UCI-Languages.qplug)
 
 ![Prévia do catálogo gerada a partir do layout do plugin com um projeto simulado](previa-catalogo.png)
 
@@ -33,7 +41,14 @@ Na interface do operador, coloque **Idioma da UCI** em uma **Shared Layer** usad
 3. Clique em **Conferir alterações**. A revisão mostra quantos botões mudam e quantos campos preenchidos serão esvaziados. Um ID repetido, fora da capacidade configurada ou um registro com a quantidade errada de colunas impede a aplicação de todo o lote.
 4. Clique em **Aplicar alterações**. Cada linha atualiza o seu ID. Células vazias limpam os campos correspondentes. Os IDs omitidos conservam seus dados. Salve o projeto.
 
-O formato de intercâmbio é texto separado por tabulações (TSV), como na cópia de células de uma planilha. Os campos admitem acentos, aspas, tabulações e quebras de linha entre aspas. Ao reduzir **Botões**, as traduções acima do novo limite ficam guardadas para quando a capacidade voltar a crescer. Mantenha a capacidade suficiente para os controles que já estão colocados ou ligados no projeto.
+Se a colagem perder as tabulações no Windows, a entrada também aceita CSV. Use o mesmo separador em todas as linhas, ponto e vírgula ou vírgula. Mantenha o cabeçalho e coloque entre aspas duplas um campo que contenha o separador. Por exemplo, copie estas duas linhas.
+
+~~~text
+ID;Grupo;PT;EN;ES
+B002;Reunião;Câmera;Camera;Cámara
+~~~
+
+A exportação continua em texto separado por tabulações (TSV), como na cópia de células de uma planilha. Os campos admitem acentos, aspas, tabulações e quebras de linha entre aspas. Ao reduzir **Botões**, as traduções acima do novo limite ficam guardadas para quando a capacidade voltar a crescer. Mantenha a capacidade suficiente para os controles que já estão colocados ou ligados no projeto.
 
 ## Usar botões existentes da UCI Toolbox
 
@@ -43,7 +58,7 @@ O formato de intercâmbio é texto separado por tabulações (TSV), como na cóp
 
 O adaptador atende botões da **UCI Toolbox** com legenda programável. Para controles copiados diretamente de componentes nativos de áudio, use o botão do plugin ligado ao pino de ação correspondente, ou encaminhe a saída de legenda à lógica de apresentação da sala. [Metadados e tipos de controle compatíveis](https://help.qsys.com/Content/Control_Scripting/Using_Lua_in_Q-Sys/Control_Aspects_Metadata.htm)
 
-## Validação da versão 1.0.1
+## Validação
 
 Os testes em Lua 5.3 simulam os controles e o temporizador do Q-SYS. Cobrem a edição e a troca rápida de idioma com 512 IDs, importação fora de ordem, validação de lotes, persistência do catálogo, preservação do estado dos botões e o adaptador da UCI Toolbox. A renderização no Q-SYS Designer para Windows, a colagem pelo clipboard nativo e o desempenho em Core e touchscreen aguardam teste nesses equipamentos.
 

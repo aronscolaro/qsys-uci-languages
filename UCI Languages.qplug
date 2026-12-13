@@ -1,7 +1,9 @@
+-- SPDX-License-Identifier: GPL-3.0-only
+-- Developed by Aron Scolaro
 PluginInfo = {
     Name = "Utilities~UCI Languages",
-    Version = "1.0.1.0",
-    BuildVersion = "1.0.1.0",
+    Version = "1.0.2.0",
+    BuildVersion = "1.0.2.0",
     Id = "9a29e0d2-abe8-4d0b-b17f-0015b84ca310",
     Author = "Aron Scolaro",
     Description = "Catálogo de legendas em português, inglês e espanhol para botões de uma UCI."
@@ -78,9 +80,9 @@ function GetControlLayout(props)
     local muted, line, accent = { 59, 82, 79 }, { 180, 198, 191 }, { 18, 97, 84 }
     local tint, white = { 224, 239, 232 }, { 255, 255, 255 }
 
-    local function box(x, y, w, h, color, z)
+    local function box(x, y, w, h, color)
         graphics[#graphics + 1] = { Type = "GroupBox", Text = "", Position = { x, y }, Size = { w, h },
-            Fill = color, StrokeWidth = 0, ZOrder = z or -10 }
+            Fill = color, StrokeWidth = 0, ZOrder = -100 + #graphics }
     end
     local function label(value, x, y, w, h, size, color, bold)
         graphics[#graphics + 1] = { Type = "Label", Text = value, Position = { x, y }, Size = { w, h },
@@ -100,10 +102,11 @@ function GetControlLayout(props)
     end
     local function command(name, text, x, y, w, h, primary)
         widget(name, "Button", x, y, w, h, { ButtonStyle = "Trigger", ButtonVisualStyle = "Flat",
-            Legend = text, Color = primary and accent or tint, TextColor = primary and white or ink,
+            Legend = text, Color = primary and accent or { 179, 217, 208 }, TextColor = primary and white or ink,
+            UnlinkOffColor = true, OffColor = primary and accent or tint,
             StrokeWidth = 0, HTextAlign = "Center" })
     end
-    box(0, 0, 984, 596, paper, -20)
+    box(0, 0, 984, 596, paper)
     box(0, 0, 984, 53, accent)
     if page == 1 then
         label("Catálogo de traduções", 20, 7, 420, 38, 23, white, true)
@@ -131,7 +134,7 @@ function GetControlLayout(props)
             widget(name, "Text", 526, y + 21, 424, 34)
         end
         readout("Completion", 526, 385, 424, 26, 13, muted)
-        box(525, 423, 426, 65, tint, -5)
+        box(525, 423, 426, 65, tint)
         label("Legenda no idioma da UCI", 535, 427, 403, 19, 12, muted)
         readout("Preview", 535, 448, 400, 32, 16, ink, true)
         label("Pressione Enter ou saia do campo para aplicar a edição.", 526, 504, 425, 28, 12, muted)
@@ -140,7 +143,7 @@ function GetControlLayout(props)
         box(16, 68, 476, 484, panel)
         box(503, 68, 465, 484, panel)
         label("Colar da planilha", 31, 81, 440, 28, 19, ink, true)
-        label("Copie cinco colunas, com o cabeçalho ID, Grupo, PT, EN e ES.", 31, 112, 450, 32, 12, muted)
+        label("Cole cinco colunas ou use CSV com o cabeçalho ID;Grupo;PT;EN;ES.", 31, 112, 450, 32, 12, muted)
         widget("SheetInput", "Text", 31, 151, 446, 245, { VTextAlign = "Top", FontSize = 12, WordWrap = false })
         command("Check", "Conferir alterações", 31, 408, 183, 34)
         command("Apply", "Aplicar alterações", 226, 408, 180, 34, true)
@@ -159,18 +162,24 @@ function GetControlLayout(props)
         label("Idioma da UCI", 652, 13, 113, 28, 13, white, true)
         widget("Language", "ComboBox", 764, 10, 201, 32, { PrettyName = "Idioma da UCI" })
         label("Em Design, copie o botão pelo ID e o seletor de idioma para a UCI.", 20, 58, 940, 26, 13, muted)
+        -- Keep the original IDs and page boundaries. Use all available rows
+        -- to give translated legends more space on partially filled pages.
+        local columns = math.max(4, math.ceil((last - first + 1) / 8))
+        local pitch = math.floor(952 / columns)
         for index = first, last do
             local offset = index - first
-            local x, y = 20 + (offset % 8) * 119, 85 + math.floor(offset / 8) * 60
+            local x, y = 20 + (offset % columns) * pitch, 85 + math.floor(offset / columns) * 60
             local id = buttonId(index)
-            label(id, x, y, 111, 16, 12, muted, true)
+            label(id, x, y, pitch - 8, 16, 12, muted, true)
             -- No fixed Legend on the presentation. The control's metadata supplies its live caption.
-            widget(id, "Button", x, y + 16, 111, 44, { ButtonStyle = buttonType(props), ButtonVisualStyle = "Flat",
-                PrettyName = id .. "~Ação", Color = tint, TextColor = ink, HTextAlign = "Center", FontSize = 13 })
+            widget(id, "Button", x, y + 16, pitch - 8, 44, { ButtonStyle = buttonType(props), ButtonVisualStyle = "Flat",
+                PrettyName = id .. "~Ação", Color = { 150, 209, 195 }, TextColor = ink,
+                UnlinkOffColor = true, OffColor = tint, HTextAlign = "Center", Padding = 2, WordWrap = true,
+                FontSize = columns > 6 and 12 or 13 })
             layout[captionName(index)] = { Style = "None", Position = { 0, 0 }, Size = { 1, 1 }, PrettyName = id .. "~Legenda" }
         end
     end
-    label("developed by Aron Scolaro - aronscolaro.com", 20, 571, 944, 20, 12, muted)
+    label("Developed by Aron Scolaro - aronscolaro.com  |  GPLv3", 20, 571, 944, 20, 12, muted)
     return layout, graphics
 end
 
@@ -186,8 +195,16 @@ local function tsvLine(fields)
     return table.concat(encoded, "\t")
 end
 
-local function parseTsv(text)
+local function parseTsv(text, fromClipboard)
+    -- Stored banks are always TSV. Only the sheet input may select CSV.
+    local delimiter = "\t"
     text = text:gsub("^\239\187\191", "") -- UTF-8 BOM
+    if fromClipboard then
+        local first = (text:match("^[^\r\n]*") or ""):gsub('"', '')
+        if first == table.concat(HEADER, ";") then delimiter = ";"
+        elseif first == table.concat(HEADER, ",") then delimiter = "," end
+    end
+    local boundary = "[" .. delimiter .. "\r\n]"
     local records, record, pos, length = {}, {}, 1, #text
     local function finishRecord()
         if #record > 1 or record[1] ~= "" then records[#records + 1] = record end
@@ -208,16 +225,16 @@ local function parseTsv(text)
                 parts[#parts + 1], start = '"', stop + 2
             end
             field = table.concat(parts)
-            if pos <= length and not text:sub(pos, pos):match("[\t\r\n]") then
+            if pos <= length and not text:sub(pos, pos):match(boundary) then
                 return nil, "Caractere inesperado após as aspas no registro " .. (#records + 1) .. "."
             end
         else
-            local stop = text:find("[\t\r\n]", pos) or length + 1
+            local stop = text:find(boundary, pos) or length + 1
             field, pos = text:sub(pos, stop - 1), stop
         end
         record[#record + 1] = field
         local separator = text:sub(pos, pos)
-        if separator == "\t" then
+        if separator == delimiter then
             pos = pos + 1
             if pos > length then record[#record + 1] = "" end
         else
@@ -237,7 +254,10 @@ for base, letters in pairs({ a = "áàâãäÁÀÂÃÄ", e = "éèêëÉÈÊË",
     for letter in letters:gmatch("[\194-\244][\128-\191]+") do accents[letter] = base end
 end
 local function fold(text)
-    return (text:lower():gsub("[\194-\244][\128-\191]+", accents))
+    -- A locale-aware bytewise lower() can corrupt UTF-8 on Windows.
+    -- Fold complete accented characters, then only ASCII capitals.
+    local plain = text:gsub("[\194-\244][\128-\191]+", accents)
+    return (plain:gsub("[A-Z]", function(ch) return string.char(ch:byte() + 32) end))
 end
 local function sameFields(a, b)
     for i = 1, #a do if a[i] ~= b[i] then return false end end
@@ -351,6 +371,9 @@ if Controls then
         end
     end
 
+    local function quantity(n, one, many)
+        return string.format("%d %s", n, n == 1 and one or many)
+    end
     local function updateStats()
         groups = {}
         summary.used, summary.complete = 0, 0
@@ -370,8 +393,10 @@ if Controls then
         end
         Controls.GroupFilter.Choices = options
         setText(Controls.GroupFilter, groupChoice)
-        setText(Controls.Summary, string.format("%d em uso   ·   %d completos   ·   %d pendentes   ·   %d livres",
-            summary.used, summary.complete, summary.used - summary.complete, count - summary.used))
+        setText(Controls.Summary, table.concat({
+            summary.used .. " em uso", quantity(summary.complete, "completo", "completos"),
+            quantity(summary.used - summary.complete, "pendente", "pendentes"),
+            quantity(count - summary.used, "livre", "livres") }, "   ·   "))
         Controls.Free.IsDisabled = summary.used == count
     end
 
@@ -437,7 +462,7 @@ if Controls then
             selectedChoice = options[1]
         end
         setText(Controls.Results, selectedChoice or "")
-        setText(Controls.Range, #matches == 0 and "Nenhum resultado" or string.format("%d–%d de %d resultados", first, last, #matches))
+        setText(Controls.Range, #matches == 0 and "Nenhum resultado" or #matches == 1 and "1 resultado" or string.format("%d–%d de %d resultados", first, last, #matches))
         Controls.Previous.IsDisabled, Controls.Next.IsDisabled = page <= 1, last >= #matches
     end
 
@@ -489,10 +514,10 @@ if Controls then
     end
 
     local function checkSheet()
-        local records, err = parseTsv(Controls.SheetInput.String)
+        local records, err = parseTsv(Controls.SheetInput.String, true)
         if not records then return nil, err end
         if #records == 0 or not sameFields(records[1], HEADER) then
-            return nil, "A primeira linha deve conter as cinco colunas ID, Grupo, PT, EN e ES, separadas por tabulação."
+            return nil, "Use o cabeçalho ID;Grupo;PT;EN;ES e separe as colunas com ponto e vírgula se a colagem remover as tabulações."
         end
         local changes, seen, erased = {}, {}, 0
         for rec = 2, #records do
@@ -590,15 +615,17 @@ if Controls then
         local lines = { tsvLine(HEADER) }
         for _, index in ipairs(matches) do lines[#lines + 1] = rowLine(ids[index], rows[index] or EMPTY) end
         Controls.SheetOutput.String = table.concat(lines, "\r\n")
-        Controls.ExportStatus.String = #matches .. " registros prontos para copiar."
+        Controls.ExportStatus.String = quantity(#matches, "registro pronto", "registros prontos") .. " para copiar."
     end
     Controls.SheetInput.EventHandler = invalidateSheet
     Controls.Check.EventHandler = function()
         local plan, err = checkSheet()
         checked = plan
         Controls.Apply.IsDisabled = not plan or #plan.changes == 0
-        Controls.SheetStatus.String = err or string.format("%d registros conferidos. %d botões mudam. %d campos serão apagados.",
-            plan.rows, #plan.changes, plan.erased)
+        Controls.SheetStatus.String = err or table.concat({
+            quantity(plan.rows, "registro conferido", "registros conferidos"),
+            quantity(#plan.changes, "botão muda", "botões mudam"),
+            quantity(plan.erased, "campo será apagado", "campos serão apagados") }, ". ") .. "."
     end
     Controls.Apply.EventHandler = function()
         if not checked or checked.revision ~= revision or checked.text ~= Controls.SheetInput.String then
@@ -609,7 +636,7 @@ if Controls then
         local changes = checked.changes
         if #changes == 0 then return end
         local ok, err = commit(changes)
-        Controls.SheetStatus.String = ok and string.format("Tabela aplicada a %d botões.", #changes) or err
+        Controls.SheetStatus.String = ok and ("Tabela aplicada a " .. quantity(#changes, "botão", "botões") .. ".") or err
     end
     setText(Controls.Search, "")
     Controls.Apply.IsDisabled = true

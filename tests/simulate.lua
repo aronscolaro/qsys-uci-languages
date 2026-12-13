@@ -75,7 +75,7 @@ for _, n in ipairs({ 1, 32, 64, 65, 256, 512 }) do
             local layout, graphics = design.GetControlLayout(p)
             local widgets = {}
             local width, height = table.unpack(graphics[1].Size)
-            local creditTop, credits = nil, 0
+            local creditTop, credits, layers = nil, 0, {}
             local function bounds(v)
                 local x, y = table.unpack(v.Position)
                 local w, h = table.unpack(v.Size)
@@ -84,7 +84,11 @@ for _, n in ipairs({ 1, 32, 64, 65, 256, 512 }) do
             end
             for _, g in ipairs(graphics) do
                 bounds(g)
-                if g.Type == "Label" and g.Text == "developed by Aron Scolaro - aronscolaro.com" then
+                if g.ZOrder and g.ZOrder ~= 0 then
+                    assert(not layers[g.ZOrder], "duplicate graphic order")
+                    layers[g.ZOrder] = true
+                end
+                if g.Type == "Label" and g.Text == "Developed by Aron Scolaro - aronscolaro.com  |  GPLv3" then
                     credits = credits + 1
                     creditTop = g.Position[2]
                 end
@@ -103,6 +107,8 @@ for _, n in ipairs({ 1, 32, 64, 65, 256, 512 }) do
                 if key:match("^B%d%d%d$") then
                     eq(v.Legend, nil)
                     eq(v.ButtonStyle, mode)
+                    eq(v.UnlinkOffColor, true)
+                    if n <= 32 then assert(v.Size[1] >= 200, "allow space for translated labels") end
                     eq(defs[key].ButtonType, mode)
                     eq(defs[key].PinStyle, mode == "Trigger" and "Output" or "Both")
                 end
@@ -121,6 +127,10 @@ eq(c.B001.Legend, "Compartilhar tela")
 eq(c.B512.Legend, "B512")
 eq(c.Selected.String, "Botão B001")
 includes(c.Summary.String, "511 livres")
+includes(c.Summary.String, "1 completo   ·")
+eq(c.Range.String, "1 resultado")
+event("Export")
+eq(c.ExportStatus.String, "1 registro pronto para copiar.")
 eq(c.Filter.String, "Em uso")
 eq(#c.Results.Choices, 1)
 event("Language", "English")
@@ -130,6 +140,8 @@ h.drain()
 eq(c.B001.Legend, "Compartilhar tela")
 event("Language", "XX")
 eq(c.Language.String, "Português")
+event("Search", "REUNIÃO")
+eq(#c.Results.Choices, 1)
 event("Search", "reuniao")
 eq(#c.Results.Choices, 1)
 event("Filter", "Todos")
@@ -170,6 +182,28 @@ local function importTable(value)
     eq(c.Apply.IsDisabled, false)
     event("Apply")
     eq(c.Apply.IsDisabled, true)
+end
+-- Designer can strip tabs on paste. Test both CSV dialects and reject ambiguous spaces.
+do
+    local sheet = host(32, "Trigger")
+    sheet.drain()
+    sheet.event("SheetInput", "ID Grupo PT EN ES\nB002 Sala Menu Menu Menú")
+    sheet.event("Check")
+    eq(sheet.c.Apply.IsDisabled, true)
+    sheet.event("SheetInput", '\239\187\191ID;Grupo;PT;EN;ES\r\nB002;Reunião;"Câmera; perto";Camera;Cámara')
+    sheet.event("Check")
+    eq(sheet.c.Apply.IsDisabled, false)
+    sheet.event("Apply")
+    eq(sheet.c.B002.Legend, "Câmera; perto")
+    sheet.event("SheetInput", '"ID","Grupo","PT","EN","ES"\nB003,Sala,"Ligar, agora",Start,Encender')
+    sheet.event("Check")
+    eq(sheet.c.Apply.IsDisabled, false)
+    sheet.event("Apply")
+    eq(sheet.c.B003.Legend, "Ligar, agora")
+    sheet.event("SheetInput", "ID;Grupo;PT;EN;ES\nB003;Sala;Editar;Edit;Editar\nB003;Sala;B;B;B")
+    sheet.event("Check")
+    eq(sheet.c.Apply.IsDisabled, true)
+    eq(sheet.c.B003.Legend, "Ligar, agora")
 end
 -- Externally captured native feedback must survive edits and language changes.
 h.data.B001.Boolean = true

@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: GPL-3.0-only
+-- Developed by Aron Scolaro
 -- Opcional. Acrescente este bloco ao Script da UCI para usar botões existentes da UCI Toolbox.
 do
     local codeName = "IdiomasSala"
