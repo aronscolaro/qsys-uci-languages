@@ -1,18 +1,36 @@
 # UCI Languages
 
-Developed by Aron Scolaro · [GPLv3](LICENSE)
+![Versão 1.0.2](docs/badges/version.svg) ![Q-SYS Designer 10.5.1 F6](docs/badges/designer.svg) [![Licença GPLv3](docs/badges/license.svg)](LICENSE)
 
-UCI Languages é um plugin de Aron Scolaro para o Q-SYS Designer. O operador escolhe **Português**, **English** ou **Español** na mesma UCI. O integrador mantém os textos dos botões em um catálogo. A primeira linha traz o exemplo **Compartilhar tela / Share screen / Compartir pantalla**. [aronscolaro.com](https://aronscolaro.com)
+Use a mesma UCI em português, inglês e espanhol. Cada botão conserva seu ID e sua ação quando o operador muda o idioma. O integrador pode editar as legendas no catálogo ou importar uma planilha.
 
-## Versão 1.0.2
+[![Baixar Q-SYS ZIP](docs/badges/download.svg)](https://github.com/aronscolaro/qsys-uci-languages/raw/refs/heads/main/downloads/qsys-uci-languages.zip)　[SHA-256](downloads/SHA256SUMS.txt)　·　**Developed by Aron Scolaro**　·　[aronscolaro.com](https://aronscolaro.com)
 
-[Baixar UCI Languages 1.0.2](https://github.com/aronscolaro/qsys-uci-languages/raw/refs/heads/main/downloads/qsys-uci-languages.zip) · [SHA-256](downloads/SHA256SUMS.txt)
+![Catálogo de traduções com Compartilhar tela nos três idiomas](docs/images/uci-languages-01-catalog.png)
 
-Use o arquivo da pasta **Plugins**. O pacote inclui o adaptador opcional **vincular-botoes.lua**. A busca preserva os caracteres UTF-8 ao ignorar acentos e maiúsculas no Windows. O painel usa uma ordem de desenho distinta para cada fundo. A simulação inclui as consultas “REUNIÃO” e “reuniao”.
+O catálogo mostra as três traduções de **B001** e a legenda que aparece no idioma ativo.
 
-[Versão anterior 1.0.1](https://github.com/aronscolaro/qsys-uci-languages/releases/download/v1.0.1/UCI-Languages-1.0.1.zip) · [Plugin anterior 1.0.1](https://github.com/aronscolaro/qsys-uci-languages/releases/download/v1.0.1/UCI-Languages.qplug)
+Experimente buscar **reuniao** para localizar **Reunião**. Se a colagem perder as tabulações no Windows, use CSV com o cabeçalho **ID;Grupo;PT;EN;ES**. A exportação usa tabulações.
 
-![Prévia do catálogo gerada a partir do layout do plugin com um projeto simulado](previa-catalogo.png)
+Extraia o ZIP e instale apenas **Plugins/UCI Languages.qplug**. O adaptador **vincular-botoes.lua** é opcional.
+
+## Galeria e configuração
+
+Emulação local no Q-SYS Designer 10.5.1 para Windows.
+
+<details>
+<summary>Capacidade e tipo de botão</summary>
+
+![Propriedades com 32 botões do tipo Trigger](docs/images/uci-languages-properties.png)
+
+</details>
+
+<details>
+<summary>Importação CSV e exportação para planilha</summary>
+
+![Entrada CSV para B002 e saída com os registros B001 e B002](docs/images/uci-languages-03-sheet.png)
+
+</details>
 
 ## Começar com um botão
 
@@ -60,6 +78,10 @@ O adaptador atende botões da **UCI Toolbox** com legenda programável. Para con
 
 ## Validação
 
-Os testes em Lua 5.3 simulam os controles e o temporizador do Q-SYS. Cobrem a edição e a troca rápida de idioma com 512 IDs, importação fora de ordem, validação de lotes, persistência do catálogo, preservação do estado dos botões e o adaptador da UCI Toolbox. A renderização no Q-SYS Designer para Windows, a colagem pelo clipboard nativo e o desempenho em Core e touchscreen aguardam teste nesses equipamentos.
+Os testes em Lua 5.3 simulam os controles e o temporizador do Q-SYS. Cobrem a edição e a troca rápida de idioma com 512 IDs, importação fora de ordem, validação de lotes, persistência do catálogo, preservação do estado dos botões e o adaptador da UCI Toolbox. A busca sem acentos e a colagem CSV foram verificadas no Designer 10.5.1 para Windows. O desempenho no Core e na tela de toque ainda requer validação.
 
 Para executar a simulação, rode `lua tests/simulate.lua` na raiz do repositório usando Lua 5.3.
+
+## Licença
+
+Developed by Aron Scolaro · [GPLv3](LICENSE).
